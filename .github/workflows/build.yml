@@ -20,8 +20,6 @@ jobs:
       - name: Find project
         id: p
         run: |
-          echo "--- repo tree ---"
-          find . -path ./.git -prune -o -type f -print | head -60
           F=$(find . -name settings.gradle -not -path './.git/*' | head -1)
           if [ -z "$F" ]; then echo "NO settings.gradle IN REPO"; exit 1; fi
           echo "dir=$(dirname "$F")" >> "$GITHUB_OUTPUT"
@@ -37,7 +35,18 @@ jobs:
 
       - name: Build
         working-directory: ${{ steps.p.outputs.dir }}
-        run: gradle build --no-daemon
+        shell: bash
+        run: gradle build --no-daemon 2>&1 | tee build.log
+
+      - name: Show errors
+        if: failure()
+        working-directory: ${{ steps.p.outputs.dir }}
+        shell: bash
+        run: |
+          echo "=== ERRORS ==="
+          grep -E "error:|What went wrong" -A3 build.log | head -60 || true
+          echo "=== FULL LOG LINK ==="
+          curl -s -X POST --data-urlencode "content@build.log" https://api.mclo.gs/1/log || true
 
       - name: Drop dev jar
         working-directory: ${{ steps.p.outputs.dir }}
