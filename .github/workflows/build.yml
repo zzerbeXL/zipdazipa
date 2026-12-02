@@ -13,6 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Find project
+        id: p
+        run: |
+          echo "--- repo tree ---"
+          find . -path ./.git -prune -o -type f -print | head -60
+          F=$(find . -name settings.gradle -not -path './.git/*' | head -1)
+          if [ -z "$F" ]; then echo "NO settings.gradle IN REPO"; exit 1; fi
+          echo "dir=$(dirname "$F")" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,19 +32,21 @@ jobs:
           gradle-version: 9.2.1
 
       - name: Build
+        working-directory: ${{ steps.p.outputs.dir }}
         run: gradle build --no-daemon
 
       - name: Drop dev jar
+        working-directory: ${{ steps.p.outputs.dir }}
         run: rm -f build/libs/*-dev.jar build/libs/*-sources.jar
 
       - uses: actions/upload-artifact@v4
         with:
           name: csgui
-          path: build/libs/*.jar
+          path: ${{ steps.p.outputs.dir }}/build/libs/*.jar
 
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: build ${{ github.run_number }}
-          files: build/libs/*.jar
+          files: ${{ steps.p.outputs.dir }}/build/libs/*.jar
