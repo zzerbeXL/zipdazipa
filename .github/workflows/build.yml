@@ -13,6 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Unpack zip if sources are zipped
+        run: |
+          if [ -f csgui-mod.zip ]; then unzip -o csgui-mod.zip; fi
+
       - name: Find project
         id: p
         run: |
